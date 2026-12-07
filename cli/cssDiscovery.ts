@@ -42,6 +42,9 @@ export async function loadStylesheetText(target: string): Promise<string> {
       file = require.resolve(`tailwindcss/${rel}`);
     } else {
       file = isAbsolute(id) ? id : join(base, id);
+      if (!isAbsolute(id) && !id.startsWith(".")) {
+        file = (await resolveBareCssSpecifier(id, base)) ?? file;
+      }
     }
     if (seen.has(file)) return "";
     seen.add(file);
@@ -65,6 +68,33 @@ export async function loadStylesheetText(target: string): Promise<string> {
   }
 
   return inline(target, process.cwd());
+}
+
+/** Resolve a bare @import id against node_modules from `base`; null when not found. */
+async function resolveBareCssSpecifier(id: string, base: string): Promise<string | null> {
+  const require = createRequire(join(base, "noop.js"));
+  const candidates = id.endsWith(".css") ? [id] : [id, `${id}.css`];
+  for (const candidate of candidates) {
+    try {
+      const p = require.resolve(candidate);
+      if (p.endsWith(".css")) return p;
+    } catch {
+      /* exports map hid it or no such package; try the walk */
+    }
+  }
+  for (let dir = base; ; dir = dirname(dir)) {
+    for (const candidate of candidates) {
+      const p = join(dir, "node_modules", candidate);
+      try {
+        if ((await stat(p)).isFile()) return p;
+      } catch {
+        /* keep walking */
+      }
+    }
+    const parent = dirname(dir);
+    if (parent === dir) break;
+  }
+  return null;
 }
 
 async function isTailwindCssFile(path: string): Promise<boolean> {

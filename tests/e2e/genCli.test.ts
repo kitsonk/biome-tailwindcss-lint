@@ -1,22 +1,18 @@
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO } from "../helpers/runBiome.ts";
 
 function runGen(args: string[], cwd: string): { status: number; stderr: string } {
-  try {
-    execFileSync(process.execPath, [join(REPO, "cli/gen.ts"), ...args], {
-      cwd,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    return { status: 0, stderr: "" };
-  } catch (e) {
-    const err = e as { stderr?: string; status?: number };
-    return { status: err.status ?? 1, stderr: err.stderr ?? "" };
-  }
+  const r = spawnSync(process.execPath, [join(REPO, "cli/gen.ts"), ...args], {
+    cwd,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  if (r.error) return { status: 1, stderr: String(r.error) };
+  return { status: r.status ?? 1, stderr: r.stderr ?? "" };
 }
 
 describe("gen CLI", () => {
@@ -64,6 +60,41 @@ describe("gen CLI", () => {
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("Failed to read Tailwind CSS entry");
       expect(r.stderr).toContain("Cannot read @import target");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("@plugin warns and is stripped", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tw-gencli-"));
+    try {
+      writeFileSync(
+        join(dir, "app.css"),
+        `@plugin "daisyui";\n@import "./nested.css";\n@theme { --color-brand: red; }`,
+      );
+      writeFileSync(join(dir, "nested.css"), `@plugin "choices.js";\n`);
+      const r = runGen(["--css", join(dir, "app.css"), "--out", join(dir, "gen.ts")], dir);
+      expect(r.status).toBe(0);
+      expect(r.stderr).toContain('Warning: @plugin "daisyui" is not applied');
+      expect(r.stderr).toContain('Warning: @plugin "choices.js" is not applied');
+      const gen = readFileSync(join(dir, "gen.ts"), "utf8");
+      expect(gen).not.toContain("@plugin");
+      expect(gen).toContain("--color-brand");
+      expect(gen).toContain("stripped JS directive");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("@config warns and is stripped", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tw-gencli-"));
+    try {
+      writeFileSync(join(dir, "app.css"), `@config "./tw.config.js";\n@theme { --color-brand: red; }`);
+      const r = runGen(["--css", join(dir, "app.css"), "--out", join(dir, "gen.ts")], dir);
+      expect(r.status).toBe(0);
+      expect(r.stderr).toContain('Warning: @config "./tw.config.js" is not applied');
+      const gen = readFileSync(join(dir, "gen.ts"), "utf8");
+      expect(gen).not.toContain("@config");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
