@@ -12,14 +12,22 @@ import { findAll } from "../util/findAll.ts";
 // Boundary includes quotes/backticks so matches work inside string wrappers.
 // @import … source('…')
 // @tailwind utilities source('…')
-const PATTERN_IMPORT_SOURCE =
-  /(?:[\s"'`]|^)@(?<directive>(?:import|reference))\s*(?<path>'[^']*'|"[^"]*")\s*(layer\([^)]+\)\s*)?source\((?<source>'[^']*'?|"[^"]*"?|[a-z]*|\)|;)/dg;
-const PATTERN_UTIL_SOURCE =
-  /(?:[\s"'`]|^)@(?<directive>tailwind)\s+(?<layer>\S+)\s+source\((?<source>'[^']*'?|"[^"]*"?|[a-z]*|\)|;)/dg;
+const BOUNDARY = "(?:[\\s\"'`]|^)";
+const SOURCE_VALUE = "'[^']*'?|\"[^\"]*\"?|[a-z]*|\\)|;";
+const PATTERN_IMPORT_SOURCE = new RegExp(
+  `${BOUNDARY}@(?<directive>(?:import|reference))\\s*(?<path>'[^']*'|"[^"]*")\\s*(layer\\([^)]+\\)\\s*)?source\\((?<source>${SOURCE_VALUE})`,
+  "dg",
+);
+const PATTERN_UTIL_SOURCE = new RegExp(
+  `${BOUNDARY}@(?<directive>tailwind)\\s+(?<layer>\\S+)\\s+source\\((?<source>${SOURCE_VALUE})`,
+  "dg",
+);
 
 // @source …
-const PATTERN_AT_SOURCE =
-  /(?:[\s"'`]|^)@(?<directive>source)\s*(?<not>not)?\s*(?<source>'[^']*'?|"[^"]*"?|[a-z]*(?:\([^)]+\))?|\)|;)/dg;
+const PATTERN_AT_SOURCE = new RegExp(
+  `${BOUNDARY}@(?<directive>source)\\s*(?<not>not)?\\s*(?<source>'[^']*'?|"[^"]*"?|[a-z]*(?:\\([^)]+\\))?|\\)|;)`,
+  "dg",
+);
 
 const HAS_DRIVE_LETTER = /^[A-Z]:/;
 

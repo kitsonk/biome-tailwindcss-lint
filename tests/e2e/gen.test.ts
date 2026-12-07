@@ -53,5 +53,5 @@ describe("gen e2e", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 120_000);
+  }, 120_000); // 120s: gen CLI + lint invocations in Boa
 });

@@ -7,6 +7,6 @@
   },
   "publish": {
     "include": ["LICENSE", "README.md", "biome-manifest.json", "mod.ts", "rules", "src", "cli"],
-    "exclude": ["**/*.test.ts", "src/node/**"]
+    "exclude": ["**/*.test.ts"]
   }
 }

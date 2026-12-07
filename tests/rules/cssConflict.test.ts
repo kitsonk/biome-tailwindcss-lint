@@ -57,7 +57,7 @@ describe("cssConflict", () => {
       "'max-w-4xl' applies the same CSS properties as 'max-w-6xl'.",
       "'max-w-6xl' applies the same CSS properties as 'max-w-4xl'.",
     ]);
-  }, 240_000);
+  }, 240_000); // 240s: canonicalizeCandidates ~40s first call in Boa
 
   it("plugin: single class no diagnostic", () => {
     expect(runLint({ "example.tsx": 'const el = <div class="flex" />;\n' }).diagnostics).toEqual([]);

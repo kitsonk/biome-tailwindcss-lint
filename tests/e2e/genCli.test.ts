@@ -34,6 +34,28 @@ describe("gen CLI", () => {
     }
   });
 
+  it("unknown argument exits 2", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tw-gencli-"));
+    try {
+      const r = runGen(["--bogus"], dir);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain("Unknown argument: --bogus");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("no entry found exits 1 with the discovery hint", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tw-gencli-"));
+    try {
+      const r = runGen([], dir);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain("No Tailwind CSS entry found; pass --css or set BIOME_TAILWINDCSS_LINT_CSS");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("unresolved @import fails instead of silently emptying", () => {
     const dir = mkdtempSync(join(tmpdir(), "tw-gencli-"));
     try {

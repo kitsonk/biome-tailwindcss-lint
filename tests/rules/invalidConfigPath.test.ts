@@ -16,20 +16,20 @@ describe("invalidConfigPath", () => {
     expect(runLintFixed({ "example.ts": source }, { unsafe: true })["example.ts"]).toBe(
       "const css = `.test { color: theme(--color-red-900); }`;\n",
     );
-  }, 240_000);
+  }, 240_000); // 240s: canonicalizeCandidates ~40s first call in Boa
 
   it("plugin: valid theme path", () => {
     expect(runLint({ "example.ts": "const css = `.test { color: theme(--color-red-900); }`;\n" }).diagnostics).toEqual(
       [],
     );
-  }, 240_000);
+  }, 240_000); // 240s: canonicalizeCandidates ~40s first call in Boa
 
   it("plugin: legacy dotted invalid", () => {
     const source = "const css = `.test { color: theme(colors.red.901); }`;\n";
     const r = runLint({ "example.ts": source });
     expect(r.diagnostics).toHaveLength(1);
     expect(r.diagnostics[0]?.message).toBe("'colors.red.901' does not exist in your theme config.");
-  }, 240_000);
+  }, 240_000); // 240s: canonicalizeCandidates ~40s first call in Boa
 
   it("validateV4ThemePath stock fixtures", async () => {
     const ds = await loadDesignSystemFromCss(STOCK_CSS, "<stock>");
@@ -62,13 +62,13 @@ describe("invalidConfigPath", () => {
       expect(legacyBad.reason).toBe("'colors.red.901' does not exist in your theme config.");
       expect(legacyBad.suggestion).toBeUndefined();
     }
-  }, 240_000);
+  }, 240_000); // 240s: canonicalizeCandidates ~40s first call in Boa
 
   it("suggestAlternativeThemeKeys max distance", async () => {
     const ds = await loadDesignSystemFromCss(STOCK_CSS, "<stock>");
     expect(suggestAlternativeThemeKeys("--color-red-901", ds.themeKeys)).toEqual(["--color-red-900"]);
     expect(suggestAlternativeThemeKeys("colors.red.901", ds.themeKeys)).toEqual([]);
-  }, 240_000);
+  }, 240_000); // 240s: canonicalizeCandidates ~40s first call in Boa
 
   it("findThemeHelpers extracts path ranges", () => {
     const text = `.test { color: theme(--color-red-901); }`;
@@ -76,7 +76,7 @@ describe("invalidConfigPath", () => {
     expect(hits).toHaveLength(1);
     expect(hits[0]?.path).toBe("--color-red-901");
     expect(text.slice(...(hits[0]?.pathRange ?? []))).toBe("--color-red-901");
-  }, 240_000);
+  }, 240_000); // 240s: canonicalizeCandidates ~40s first call in Boa
 
   it("findThemeHelpers strips quotes and defaults", () => {
     const text = `a { x: theme('colors.red.900' / 50%); y: --theme(--color-red-900 inline); }`;
@@ -85,10 +85,10 @@ describe("invalidConfigPath", () => {
         .map((h) => h.path)
         .sort(),
     ).toEqual(["--color-red-900", "colors.red.900"]);
-  }, 240_000);
+  }, 240_000); // 240s: canonicalizeCandidates ~40s first call in Boa
 
   it("findThemeHelpers skips @import theme() and var()", () => {
     const text = `@import "tailwindcss" theme(default);\n.a { color: var(--x); }`;
     expect(findThemeHelpers(text)).toEqual([]);
-  }, 240_000);
+  }, 240_000); // 240s: canonicalizeCandidates ~40s first call in Boa
 });

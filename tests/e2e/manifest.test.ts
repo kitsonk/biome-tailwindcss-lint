@@ -10,5 +10,5 @@ describe("manifest e2e", () => {
     expect(r.diagnostics.length).toBeGreaterThanOrEqual(1);
     const canonical = r.diagnostics.filter((d) => d.message.startsWith("The class"));
     expect(canonical[0]?.message).toBe("The class `mt-[16px]` can be written as `mt-4`");
-  }, 240_000);
+  }, 240_000); // 240s: canonicalizeCandidates ~40s first call in Boa
 });

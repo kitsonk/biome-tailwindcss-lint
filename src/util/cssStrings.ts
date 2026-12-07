@@ -1,14 +1,14 @@
 /**
  * Static JS/TS string-like regions that may hold CSS (for Tailwind at-rules).
  *
- * Yields the full literal text (quotes/backticks included) so regex match
- * offsets align with the literal.
+ * Returns the literal text so regex match offsets align with it. Strings
+ * include their quotes/backticks; template chunks exclude the backticks.
  */
 
 import type { JsAstToken, JsStringLiteralExpression, JsTemplateExpression } from "@biomejs/runtime/plugin";
 
 export type CssStringRegion = {
-  /** Full literal text, including quotes/backticks. */
+  /** Literal text: strings include quotes/backticks, templates exclude them. */
   text: string;
   /** Single token holding the literal content (fix target). */
   contentToken: JsAstToken | undefined;

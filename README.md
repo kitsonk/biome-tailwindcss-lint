@@ -9,6 +9,10 @@ Validates Tailwind-specific CSS in JS/TS strings and JSX class lists
 
 Requires **Biome ≥ 2.6** (manifest support) and Node ≥ 26 for the gen CLI.
 
+The Tailwind compiler runtime is vendored at `src/vendor/tailwindcss/`;
+the checked-in copy is tailwindcss@4.3.5 (resolved from the `^4.1.15` range;
+re-run `pnpm gen:vendor` after upgrading the dependency).
+
 ```sh
 pnpm dlx jsr add @kitsonk/biome-tailwindcss-lint
 ```
@@ -42,7 +46,11 @@ The stock rules only know the stock theme. To bind the rules to **your**
 project CSS, run the gen CLI:
 
 ```sh
-node node_modules/@kitsonk/biome-tailwindcss-lint/cli/gen.js \
+# Via the bin (installed with the package):
+biome-tailwindcss-lint-gen --css app.css --out ./biome-tailwindcss-lint.gen.ts
+
+# Direct invocation (works from a source checkout on Node 26, no build):
+node node_modules/@kitsonk/biome-tailwindcss-lint/cli/gen.ts \
   --css app.css --out ./biome-tailwindcss-lint.gen.ts
 ```
 

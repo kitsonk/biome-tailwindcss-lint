@@ -7,7 +7,7 @@ import { runLint, runLintFixed } from "../helpers/runBiome.ts";
 describe("invalidScreen", () => {
   it("@screen sm is valid", () => {
     expect(runLint({ "example.ts": "const css = `@screen sm { .x { color: red } }`;\n" }).diagnostics).toEqual([]);
-  }, 240_000);
+  }, 240_000); // 240s: canonicalizeCandidates ~40s first call in Boa
 
   it("@screen small suggests sm + autofix", () => {
     const source = "const css = `@screen small { .x { color: red } }`;\n";
@@ -19,11 +19,11 @@ describe("invalidScreen", () => {
     expect(runLintFixed({ "example.ts": source }, { unsafe: true })["example.ts"]).toBe(
       "const css = `@screen sm { .x { color: red } }`;\n",
     );
-  }, 240_000);
+  }, 240_000); // 240s: canonicalizeCandidates ~40s first call in Boa
 
   it("@screen 2xl is valid", () => {
     expect(runLint({ "example.ts": "const css = `@screen 2xl { .x{} }`;\n" }).diagnostics).toEqual([]);
-  }, 240_000);
+  }, 240_000); // 240s: canonicalizeCandidates ~40s first call in Boa
 
   it("validateScreenName messages", () => {
     const screens = ["sm", "md", "lg", "xl", "2xl"];
@@ -31,7 +31,7 @@ describe("invalidScreen", () => {
     const bad = validateScreenName("small", screens);
     expect(bad?.message).toBe("The screen 'small' does not exist in your theme config. Did you mean 'sm'?");
     expect(bad?.suggestion).toBe("sm");
-  }, 240_000);
+  }, 240_000); // 240s: canonicalizeCandidates ~40s first call in Boa
 
   it("screensFromThemeEntries from stock DS", async () => {
     const ds = await loadDesignSystemFromCss(STOCK_CSS, "<stock>");
@@ -45,7 +45,7 @@ describe("invalidScreen", () => {
         ["--breakpoint-xs", {}],
       ]),
     ).toEqual(["sm", "xs"]);
-  }, 240_000);
+  }, 240_000); // 240s: canonicalizeCandidates ~40s first call in Boa
 
   it("custom breakpoint xs with loadDesignSystemFromCss", async () => {
     const ds = await loadDesignSystemFromCss(
@@ -54,5 +54,5 @@ describe("invalidScreen", () => {
     );
     expect(ds.screens).toContain("xs");
     expect(validateScreenName("xs", ds.screens)).toBeNull();
-  }, 240_000);
+  }, 240_000); // 240s: canonicalizeCandidates ~40s first call in Boa
 });
