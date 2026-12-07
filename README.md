@@ -60,10 +60,13 @@ node node_modules/@kitsonk/biome-tailwindcss-lint/cli/gen.ts \
   walk (depth ≤ 3); `BIOME_TAILWINDCSS_LINT_CSS` overrides it.
 
 The generated file embeds your CSS with `@import` chains fully inlined, then:
+the import is a `./`-relative path through the project's `node_modules` install
+(stable across reinstalls; Biome resolves plugin-file imports without node_modules
+lookup, so a bare specifier would fail to load).
 
 ```ts
 // biome-tailwindcss-lint.gen.ts (generated — do not edit)
-import { createRules, loadDesignSystemFromCss } from "@kitsonk/biome-tailwindcss-lint/mod.ts";
+import { createRules, loadDesignSystemFromCss } from "./node_modules/@kitsonk/biome-tailwindcss-lint/mod.ts";
 const CSS = "…";
 const rules = createRules(await loadDesignSystemFromCss(CSS, "<project dir>"));
 export const invalidConfigPath = rules.invalidConfigPath;

@@ -125,4 +125,39 @@ describe("gen CLI", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("emits a stable ./node_modules specifier through a pnpm layout", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tw-gencli-"));
+    try {
+      writeFileSync(join(dir, "app.css"), `@theme { --color-brand: red; }\n`);
+      const store = join(
+        dir,
+        "node_modules/.pnpm/@jsr+kitsonk__biome-tailwindcss-lint@0.1.1_abc123/node_modules/@jsr/kitsonk__biome-tailwindcss-lint",
+      );
+      mkdirSync(join(store, ".."), { recursive: true });
+      symlinkSync(REPO, store, "dir");
+      mkdirSync(join(dir, "node_modules/@jsr"), { recursive: true });
+      symlinkSync(store, join(dir, "node_modules/@jsr/kitsonk__biome-tailwindcss-lint"), "dir");
+      const r = runGen(["--css", "app.css", "--out", "biome-tailwindcss-lint.gen.ts"], dir);
+      expect(r.status).toBe(0);
+      const body = readFileSync(join(dir, "biome-tailwindcss-lint.gen.ts"), "utf8");
+      expect(body).toContain(`from "./node_modules/@jsr/kitsonk__biome-tailwindcss-lint/mod.ts";`);
+      expect(body).not.toContain(".pnpm");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("falls back to a ../-relative specifier when not installed under --out", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tw-gencli-"));
+    try {
+      writeFileSync(join(dir, "app.css"), `@theme { --color-brand: red; }\n`);
+      const r = runGen(["--css", "app.css", "--out", "biome-tailwindcss-lint.gen.ts"], dir);
+      expect(r.status).toBe(0);
+      const body = readFileSync(join(dir, "biome-tailwindcss-lint.gen.ts"), "utf8");
+      expect(body).toMatch(/from "\.\.\//);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

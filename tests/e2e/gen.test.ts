@@ -19,11 +19,8 @@ function genEntry(dir: string): string {
     encoding: "utf8",
     env: { ...process.env },
   });
-  // The gen CLI resolves paths relative to its own location inside the
-  // symlinked package; rewrite the import to the absolute package location.
   const body = readFileSync(gen, "utf8");
-  const rewritten = body.replace(/from "[^"]*\/mod\.ts"/, `from "${join(REPO, "mod.ts")}"`);
-  writeFileSync(gen, rewritten);
+  expect(body).toContain(`from "./node_modules/@kitsonk/biome-tailwindcss-lint/mod.ts";`);
   return gen;
 }
 
@@ -37,6 +34,7 @@ describe("gen e2e", () => {
         { plugins: [gen] },
       );
       expect(themeOk.diagnostics).toEqual([]);
+      expect(themeOk.exitCode).toBe(0);
 
       const themeBad = runLint(
         { "fixture.ts": "const css = `.x { color: theme(--color-nope); }`;\n" },
