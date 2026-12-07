@@ -1,6 +1,6 @@
 // Project CSS discovery + @import resolution for the gen CLI (Node side).
 
-import { readdir, readFile, stat } from "node:fs/promises";
+import { lstat, readdir, readFile, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, relative } from "node:path";
 
@@ -49,7 +49,7 @@ export async function loadStylesheetText(target: string): Promise<string> {
     try {
       content = await readFile(file, "utf8");
     } catch {
-      return "";
+      throw new Error(`Cannot read @import target: ${id} (resolved to ${file})`);
     }
     const dir = dirname(file);
     const re = /@import\s+(?:url\(\s*)?(['"])([^'"]+)\1\s*\)?[^;]*;/g;
@@ -109,6 +109,11 @@ export async function discoverProjectCssPath(cwd: string): Promise<string | null
     for (const name of names) {
       if (name.startsWith(".")) continue;
       const path = join(dir, name);
+      // lstat (no symlink following) for the skip check: recursing into
+      // symlinked dirs can escape the project tree or loop forever on
+      // circular links. Symlinked files are still discoverable.
+      const lst = await lstat(path).catch(() => null);
+      if (lst?.isSymbolicLink() && (await stat(path).catch(() => null))?.isDirectory()) continue;
       const st = await stat(path).catch(() => null);
       if (st?.isDirectory()) {
         if (SKIP_DIR_NAMES.has(name)) continue;

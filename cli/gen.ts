@@ -11,8 +11,16 @@ async function main(): Promise<void> {
   let css: string | undefined;
   let out = "./biome-tailwindcss-lint.gen.ts";
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === "--css") css = args[++i];
-    else if (args[i] === "--out") out = args[++i] ?? out;
+    const readValue = (flag: string): string => {
+      const value = args[++i];
+      if (value == null) {
+        process.stderr.write(`Missing value for ${flag}\n`);
+        process.exit(2);
+      }
+      return value;
+    };
+    if (args[i] === "--css") css = readValue("--css");
+    else if (args[i] === "--out") out = readValue("--out");
     else if (args[i]?.startsWith("--css=")) css = args[i]?.slice("--css=".length);
     else if (args[i]?.startsWith("--out=")) out = args[i]?.slice("--out=".length) ?? out;
     else {
