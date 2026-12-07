@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "plugins": {
+    "rules": [
+      { "cssConflict": "./rules/cssConflict.ts" },
+      { "deprecatedAtRule": "./rules/deprecatedAtRule.ts" },
+      { "invalidConfigPath": "./rules/invalidConfigPath.ts" },
+      { "invalidScreen": "./rules/invalidScreen.ts" },
+      { "invalidSourceDirective": "./rules/invalidSourceDirective.ts" },
+      { "invalidTailwindDirective": "./rules/invalidTailwindDirective.ts" },
+      { "suggestCanonicalClasses": "./rules/suggestCanonicalClasses.ts" },
+      { "usedBlocklistedClass": "./rules/usedBlocklistedClass.ts" }
+    ],
+    "presets": {
+      "recommended": [
+        "cssConflict",
+        "deprecatedAtRule",
+        "invalidConfigPath",
+        "invalidScreen",
+        "invalidSourceDirective",
+        "invalidTailwindDirective",
+        "suggestCanonicalClasses",
+        "usedBlocklistedClass"
+      ]
+    }
+  }
+}

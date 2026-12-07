@@ -1,0 +1,5 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "formatter": { "lineWidth": 120, "indentStyle": "space", "indentWidth": 2 },
+  "files": { "includes": ["**", "!src/vendor", "!**/*.gen.ts"] }
+}

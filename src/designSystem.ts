@@ -1,0 +1,101 @@
+/**
+ * Tailwind v4 DesignSystem for lint rules.
+ *
+ * Loaded by Biome at lint time, so this file must only use relative imports
+ * plus the `@biomejs/runtime/plugin` builtin. Runtime comes from the vendored
+ * copy of tailwindcss under `./vendor/tailwindcss/` (bare specifiers do not
+ * resolve from plugin modules).
+ */
+
+import { __unstable__loadDesignSystem } from "./vendor/tailwindcss/lib.mjs";
+
+// Boa (Biome's plugin runtime) has no `structuredClone`; tailwindcss uses it
+// when resolving dotted theme paths (`colors.red.900`). The values cloned are
+// plain JSON-shaped AST objects, so a JSON round-trip is faithful.
+// shortcut: values with non-JSON members (functions, undefined, cycles) would
+// not round-trip; upgrade to a full clone if tailwindcss starts storing those.
+{
+  const g = globalThis as Record<string, unknown>;
+  if (typeof g.structuredClone !== "function") {
+    g.structuredClone = (value: unknown) => JSON.parse(JSON.stringify(value));
+  }
+}
+
+/** Surface used by lint rules. */
+export type LintDesignSystem = {
+  canonicalizeCandidates: (candidates: string[], options?: { rem?: number }) => string[];
+  invalidCandidates: ReadonlySet<string>;
+  /** Official TW AST roots per class (empty root = unknown / no CSS). */
+  candidatesToAst: (classes: string[]) => TwAstRoot[];
+  /** Breakpoint names from `--breakpoint-*` theme keys (e.g. `sm`, `md`). */
+  screens: readonly string[];
+  /** Resolve a theme path (`colors.red.500` or `--color-red-500`). */
+  resolveThemeValue: (path: string) => string | undefined;
+  /** All theme keys from `theme.entries()` (typically `--*`). */
+  themeKeys: readonly string[];
+};
+
+/** Minimal TW native AST node fields used by cssConflict. */
+export type TwAstNode = {
+  kind: string;
+  selector?: string;
+  name?: string;
+  params?: string;
+  nodes?: TwAstNode[] | null;
+  property?: string;
+};
+
+export type TwAstRoot = TwAstNode[];
+
+const BREAKPOINT_RE = /^--breakpoint-(.+)$/;
+
+/** Derive `@screen` names from DesignSystem theme `--breakpoint-*` keys. */
+export function screensFromThemeEntries(entries: Iterable<[string, unknown]>): string[] {
+  const names: string[] = [];
+  for (const [key] of entries) {
+    const m = BREAKPOINT_RE.exec(key);
+    if (m?.[1]) names.push(m[1]);
+  }
+  return names;
+}
+
+function wrapDesignSystem(ds: {
+  canonicalizeCandidates?: LintDesignSystem["canonicalizeCandidates"];
+  candidatesToAst?: LintDesignSystem["candidatesToAst"];
+  resolveThemeValue?: (path: string, forceInline?: boolean) => string | undefined;
+  invalidCandidates?: Set<string>;
+  theme?: { entries: () => Iterable<[string, unknown]> };
+}): LintDesignSystem {
+  if (typeof ds.canonicalizeCandidates !== "function") {
+    throw new Error("tailwindcss DesignSystem missing canonicalizeCandidates (need tailwindcss >= 4.1.15)");
+  }
+  if (typeof ds.candidatesToAst !== "function") {
+    throw new Error("tailwindcss DesignSystem missing candidatesToAst (need a recent tailwindcss 4.x)");
+  }
+  if (typeof ds.resolveThemeValue !== "function") {
+    throw new Error("tailwindcss DesignSystem missing resolveThemeValue");
+  }
+  const themeEntries = ds.theme?.entries ? [...ds.theme.entries()] : [];
+  const screens = screensFromThemeEntries(themeEntries);
+  const themeKeys = themeEntries.map(([key]) => key);
+  return {
+    canonicalizeCandidates: ds.canonicalizeCandidates.bind(ds),
+    candidatesToAst: ds.candidatesToAst.bind(ds),
+    resolveThemeValue: (path: string) => ds.resolveThemeValue?.(path) ?? undefined,
+    invalidCandidates: ds.invalidCandidates ?? new Set(),
+    screens,
+    themeKeys,
+  };
+}
+
+/** Load a DesignSystem from CSS text (`baseDir` for relative @import resolution). */
+export async function loadDesignSystemFromCss(css: string, baseDir: string): Promise<LintDesignSystem> {
+  const ds = await __unstable__loadDesignSystem(css, {
+    base: baseDir,
+    // Callers pass self-contained CSS (stock index.css or gen-CLI-inlined
+    // project CSS); on any unresolved import, yield no content
+    // (missing-file fallback).
+    loadStylesheet: async (id: string) => ({ path: id, base: baseDir, content: "" }),
+  });
+  return wrapDesignSystem(ds);
+}

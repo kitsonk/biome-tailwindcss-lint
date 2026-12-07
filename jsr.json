@@ -1,0 +1,12 @@
+{
+  "name": "@kitsonk/biome-tailwindcss-lint",
+  "version": "0.1.0",
+  "exports": {
+    ".": "./mod.ts",
+    "./gen": "./cli/gen.ts"
+  },
+  "publish": {
+    "include": ["LICENSE", "README.md", "biome-manifest.json", "mod.ts", "rules", "src", "cli"],
+    "exclude": ["**/*.test.ts", "src/node/**"]
+  }
+}
