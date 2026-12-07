@@ -45,6 +45,7 @@ export type TwAstNode = {
   property?: string;
 };
 
+/** Official TW AST roots for a class list (empty root = unknown / no CSS). */
 export type TwAstRoot = TwAstNode[];
 
 const BREAKPOINT_RE = /^--breakpoint-(.+)$/;

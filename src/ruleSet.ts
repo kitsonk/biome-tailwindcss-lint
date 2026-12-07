@@ -12,6 +12,7 @@ import { createUsedBlocklistedClassRule } from "./rules/usedBlocklistedClass.ts"
 type StringRule = Rule<JsStringLiteralExpression | JsTemplateExpression>;
 type AttrRule = Rule<JsxAttribute>;
 
+/** All 8 lint rules built from one design system, keyed by rule name. */
 export type Rules = {
   cssConflict: AttrRule;
   deprecatedAtRule: StringRule;

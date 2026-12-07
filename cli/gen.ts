@@ -1,6 +1,18 @@
 #!/usr/bin/env node
-// Generate a Biome plugin entry bound to the project's Tailwind CSS entry.
-//   node node_modules/@kitsonk/biome-tailwindcss-lint/cli/gen.js --css app.css --out ./biome-tailwindcss-lint.gen.ts
+/**
+ * Gen CLI entrypoint: generates a Biome plugin entry bound to a project's
+ * own Tailwind CSS theme (the `mod.ts` default is the stock theme).
+ *
+ * Usage:
+ * ```sh
+ * node node_modules/@kitsonk/biome-tailwindcss-lint/cli/gen.js --css app.css --out ./biome-tailwindcss-lint.gen.ts
+ * ```
+ *
+ * Without `--css`, the project CSS is discovered (or read from the
+ * `BIOME_TAILWINDCSS_LINT_CSS` env var). The output is a self-contained
+ * `.ts` file that rebuilds all 8 rules via {@linkcode createRules} against
+ * the resolved CSS; point Biome's `plugins` at it.
+ */
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
