@@ -102,17 +102,40 @@ const stubPlugin = Object.assign(() => ({ handler: noopPluginHandler }), {
 
 /** Load a DesignSystem from CSS text (`baseDir` for relative @import resolution). */
 export async function loadDesignSystemFromCss(css: string, baseDir: string): Promise<LintDesignSystem> {
-  const ds = await __unstable__loadDesignSystem(css, {
-    base: baseDir,
-    // Callers pass self-contained CSS (stock index.css or gen-CLI-inlined
-    // project CSS); on any unresolved import, yield no content
-    // (missing-file fallback).
-    loadStylesheet: async (id: string) => ({ path: id, base: baseDir, content: "" }),
-    loadModule: async (id: string, base: string, resourceHint: "plugin" | "config") => ({
-      path: id,
-      base,
-      module: resourceHint === "config" ? {} : stubPlugin,
-    }),
-  });
-  return wrapDesignSystem(ds);
+  const load = (text: string) =>
+    __unstable__loadDesignSystem(text, {
+      base: baseDir,
+      // Callers pass self-contained CSS (stock index.css or gen-CLI-inlined
+      // project CSS); on any unresolved import, yield no content
+      // (missing-file fallback).
+      loadStylesheet: async (id: string) => ({ path: id, base: baseDir, content: "" }),
+      loadModule: async (id: string, base: string, resourceHint: "plugin" | "config") => ({
+        path: id,
+        base,
+        module: resourceHint === "config" ? {} : stubPlugin,
+      }),
+    });
+  try {
+    return wrapDesignSystem(await load(css));
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    // `@apply` of a plugin-contributed utility (e.g. daisyUI's
+    // `text-base-content/70`) throws at compile time because `loadModule`
+    // stubs plugins. The rules only need the theme, so retry once with every
+    // `@apply` statement replaced by an inert declaration. A placeholder
+    // (not mere deletion) keeps `@utility { @apply ...; }`-only bodies
+    // non-empty, which the compiler otherwise rejects.
+    // shortcut: the regex stops at the first `;` or brace in the @apply
+    // params, so arbitrary values containing those characters (e.g. a
+    // `bg-[url(data:...;base64,...)]`) may survive unstripped and rethrow the
+    // original error; upgrade to a scanner only if a fixture breaks this.
+    if (!/Cannot apply (unknown )?utility class/.test(message)) throw e;
+    const stripped = css.replace(/@apply\s+[^;{}]*;?/g, "--biome-tw-stripped-apply: initial;");
+    if (stripped === css) throw e;
+    try {
+      return wrapDesignSystem(await load(stripped));
+    } catch {
+      throw e;
+    }
+  }
 }
