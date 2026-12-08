@@ -79,6 +79,32 @@ describe("gen e2e", () => {
     }
   }, 120_000);
 
+  it("generated entry loads when project CSS @applies a plugin utility", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tw-gen-e2e-"));
+    try {
+      const gen = genEntry(
+        dir,
+        '@import "tailwindcss";\n@plugin "daisyui" { themes: light --default, dark --prefersdark; }\n@theme { --color-brand: red; }\n@layer base { body { @apply text-base-content/70; } }\n',
+      );
+      const themeOk = runLint(
+        { "fixture.ts": "const css = `.x { color: theme(--color-brand); }`;\n" },
+        { plugins: [gen] },
+      );
+      expect(themeOk.diagnostics).toEqual([]);
+      expect(themeOk.exitCode).toBe(0);
+
+      const themeBad = runLint(
+        { "fixture.ts": "const css = `.x { color: theme(--color-nope); }`;\n" },
+        { plugins: [gen] },
+      );
+      expect(themeBad.diagnostics.map((d) => d.message)).toEqual([
+        "'--color-nope' does not exist in your theme. Did you mean '--color-white'?",
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 120_000);
+
   it("hand-written entry with unstripped @plugin loads in Boa", () => {
     const dir = mkdtempSync(join(tmpdir(), "tw-gen-e2e-"));
     try {
