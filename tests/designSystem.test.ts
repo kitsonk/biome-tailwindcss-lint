@@ -77,4 +77,39 @@ describe("loadDesignSystemFromCss (@plugin/@config)", () => {
       loadDesignSystemFromCss(`.x { @variant nosuchbtn { color: red; } }\n${STOCK_CSS}`, "test"),
     ).rejects.toThrow("Cannot use `@variant` with unknown variant");
   });
+
+  it("preserves a known @apply when another @apply is unknown", async () => {
+    const ds = await loadDesignSystemFromCss(
+      `@utility btn-x { @apply font-bold; }\n.y { @apply nope-one; }\n${STOCK_CSS}`,
+      "test",
+    );
+    expect(ds.candidatesToAst(["btn-x"])[0]?.some((n) => n.nodes?.some((m) => m.property === "font-weight"))).toBe(
+      true,
+    );
+  });
+
+  it("does not rewrite @apply text inside strings", async () => {
+    const ds = await loadDesignSystemFromCss(
+      `@utility btn-x { content: "@apply nope-two;"; @apply font-bold; }\n.y { @apply nope-two; }\n${STOCK_CSS}`,
+      "test",
+    );
+    const ast = ds.candidatesToAst(["btn-x"]);
+    expect(JSON.stringify(ast)).toContain("@apply nope-two;");
+    expect(ast[0]?.some((n) => n.nodes?.some((m) => m.property === "font-weight"))).toBe(true);
+  });
+
+  it("surfaces the @variant error after removing an unknown @apply", async () => {
+    await expect(
+      loadDesignSystemFromCss(
+        `.x { @apply nope-one; }\n.y { @variant nosuchbtn { color: red; } }\n${STOCK_CSS}`,
+        "test",
+      ),
+    ).rejects.toThrow("Cannot use `@variant` with unknown variant");
+  });
+
+  it("loads when more distinct @apply utilities are unknown than the removal cap", async () => {
+    const rules = Array.from({ length: 20 }, (_, i) => `.x${i} { @apply nope-${i}; }`).join("\n");
+    const ds = await loadDesignSystemFromCss(`${rules}\n@theme { --color-brand: red; }`, "test");
+    expect(ds.resolveThemeValue("--color-brand")).toBe("red");
+  });
 });

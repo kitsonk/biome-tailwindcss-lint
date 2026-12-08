@@ -115,27 +115,104 @@ export async function loadDesignSystemFromCss(css: string, baseDir: string): Pro
         module: resourceHint === "config" ? {} : stubPlugin,
       }),
     });
-  try {
-    return wrapDesignSystem(await load(css));
-  } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
-    // `@apply` of a plugin-contributed utility (e.g. daisyUI's
-    // `text-base-content/70`) throws at compile time because `loadModule`
-    // stubs plugins. The rules only need the theme, so retry once with every
-    // `@apply` statement replaced by an inert declaration. A placeholder
-    // (not mere deletion) keeps `@utility { @apply ...; }`-only bodies
-    // non-empty, which the compiler otherwise rejects.
-    // shortcut: the regex stops at the first `;` or brace in the @apply
-    // params, so arbitrary values containing those characters (e.g. a
-    // `bg-[url(data:...;base64,...)]`) may survive unstripped and rethrow the
-    // original error; upgrade to a scanner only if a fixture breaks this.
-    if (!/Cannot apply (unknown )?utility class/.test(message)) throw e;
-    const stripped = css.replace(/@apply\s+[^;{}]*;?/g, "--biome-tw-stripped-apply: initial;");
-    if (stripped === css) throw e;
+  // `@apply` of a plugin-contributed utility (e.g. daisyUI's
+  // `text-base-content/70`) throws at compile time because `loadModule`
+  // stubs plugins. The rules only need the theme, so remove the named
+  // utility from the `@apply` params and retry; known `@apply`s (e.g.
+  // inside `@utility`, read back by cssConflict) survive untouched. A
+  // statement left empty by removal becomes an inert placeholder
+  // declaration, which keeps `@utility { @apply ...; }`-only bodies
+  // non-empty. After progress, a later non-`@apply` error (e.g. unknown
+  // `@variant`) surfaces as-is: it names a problem in the CSS itself.
+  // shortcut: after 16 token removals, strip every remaining `@apply`
+  // at once instead of paying one full compile per unknown utility;
+  // raise the cap only if a fixture shows known-`@apply` loss at 16.
+  const maxTokenRemovals = 16;
+  const withoutToken =
+    (token: string) =>
+    (params: string, hasSemi: boolean): string => {
+      const kept = params
+        .trim()
+        .split(/\s+/)
+        .filter((t) => t !== "" && t !== token);
+      return kept.length === 0
+        ? "--biome-tw-stripped-apply: initial;"
+        : `@apply ${kept.join(" ")}${hasSemi ? ";" : ""}`;
+    };
+  let current = css;
+  let lastError: unknown;
+  for (let removals = 0; maxTokenRemovals - removals >= 0; removals++) {
     try {
-      return wrapDesignSystem(await load(stripped));
-    } catch {
-      throw e;
+      return wrapDesignSystem(await load(current));
+    } catch (e) {
+      lastError = e;
+      const message = e instanceof Error ? e.message : String(e);
+      const token = /Cannot apply (?:unknown )?utility class `([^`]+)`/.exec(message)?.[1];
+      if (!token) throw e;
+      if (removals === maxTokenRemovals) break;
+      const next = rewriteApplies(current, withoutToken(token));
+      if (next === current) throw e;
+      current = next;
     }
   }
+  const stripped = rewriteApplies(current, () => "--biome-tw-stripped-apply: initial;");
+  if (stripped === current) throw lastError;
+  return wrapDesignSystem(await load(stripped));
+}
+
+/** Rewrite `@apply` statements via `rewrite(params, hasSemi)`, skipping strings and
+ * comments so their text is never rewritten. A statement ends at the first `;`,
+ * `{`, or `}` outside a string/comment (the same terminators the vendor's parser
+ * assumes inside `@apply` params). */
+function rewriteApplies(css: string, rewrite: (params: string, hasSemi: boolean) => string): string {
+  let out = "";
+  let i = 0;
+  const skipString = (start: number): number => {
+    const quote = css[start];
+    let j = start + 1;
+    while (css.length - j > 0) {
+      if (css[j] === "\\") j += 2;
+      else if (css[j] === quote) return j + 1;
+      else j++;
+    }
+    return j;
+  };
+  const skipComment = (start: number): number => {
+    const end = css.indexOf("*/", start + 2);
+    return end === -1 ? css.length : end + 2;
+  };
+  while (css.length - i > 0) {
+    const ch = css[i];
+    if (ch === "/" && css[i + 1] === "*") {
+      const stop = skipComment(i);
+      out += css.slice(i, stop);
+      i = stop;
+    } else if (ch === '"' || ch === "'") {
+      const stop = skipString(i);
+      out += css.slice(i, stop);
+      i = stop;
+    } else if (
+      ch === "@" &&
+      css.startsWith("@apply", i) &&
+      /\s/.test(css[i + 6] ?? "") &&
+      !/[A-Za-z0-9_-]/.test(css[i - 1] ?? "")
+    ) {
+      let j = i + 6;
+      while (css.length - j > 0 && /\s/.test(css[j])) j++;
+      const paramStart = j;
+      while (css.length - j > 0) {
+        const c = css[j];
+        if (c === "/" && css[j + 1] === "*") j = skipComment(j);
+        else if (c === '"' || c === "'") j = skipString(j);
+        else if (c === ";" || c === "{" || c === "}") break;
+        else j++;
+      }
+      out += rewrite(css.slice(paramStart, j), css[j] === ";");
+      i = css[j] === ";" ? j + 1 : j;
+    } else {
+      out += ch;
+      i++;
+    }
+  }
+  return out;
 }
