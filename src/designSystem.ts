@@ -89,6 +89,17 @@ function wrapDesignSystem(ds: {
   };
 }
 
+const noopPluginHandler = () => {};
+// Stub for JS plugins/configs (`@plugin`/`@config`): the compiler hard-fails
+// without a `loadModule`, but the lint rules only need the theme, so plugin
+// modules are neutered. The stub must be callable and carry
+// `__isOptionsFunction` (plugins with an options block are invoked with their
+// options) plus a `handler` (no-options plugins are consumed as `{ handler }`).
+const stubPlugin = Object.assign(() => ({ handler: noopPluginHandler }), {
+  handler: noopPluginHandler,
+  __isOptionsFunction: true,
+});
+
 /** Load a DesignSystem from CSS text (`baseDir` for relative @import resolution). */
 export async function loadDesignSystemFromCss(css: string, baseDir: string): Promise<LintDesignSystem> {
   const ds = await __unstable__loadDesignSystem(css, {
@@ -97,6 +108,11 @@ export async function loadDesignSystemFromCss(css: string, baseDir: string): Pro
     // project CSS); on any unresolved import, yield no content
     // (missing-file fallback).
     loadStylesheet: async (id: string) => ({ path: id, base: baseDir, content: "" }),
+    loadModule: async (id: string, base: string, resourceHint: "plugin" | "config") => ({
+      path: id,
+      base,
+      module: resourceHint === "config" ? {} : stubPlugin,
+    }),
   });
   return wrapDesignSystem(ds);
 }

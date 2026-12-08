@@ -86,6 +86,26 @@ describe("gen CLI", () => {
     }
   });
 
+  it("@plugin with options block warns and is stripped", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tw-gencli-"));
+    try {
+      writeFileSync(
+        join(dir, "app.css"),
+        `@plugin "daisyui" { themes: light --default, dark --prefersdark; }\n@theme { --color-brand: red; }`,
+      );
+      const r = runGen(["--css", join(dir, "app.css"), "--out", join(dir, "gen.ts")], dir);
+      expect(r.status).toBe(0);
+      expect(r.stderr).toContain('Warning: @plugin "daisyui" is not applied');
+      const gen = readFileSync(join(dir, "gen.ts"), "utf8");
+      expect(gen).not.toContain("@plugin");
+      expect(gen).not.toContain("themes:");
+      expect(gen).toContain("--color-brand");
+      expect(gen).toContain("stripped JS directive");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("@config warns and is stripped", () => {
     const dir = mkdtempSync(join(tmpdir(), "tw-gencli-"));
     try {

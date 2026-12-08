@@ -94,7 +94,8 @@ async function main(): Promise<void> {
     );
     process.exit(1);
   }
-  const DIRECTIVE_RE = /@(plugin|config)\s+(?:url\(\s*)?(['"])([^'"]+)\2\s*\)?\s*;/g;
+  // shortcut: options-block body is [^}]* (no nested braces); the vendor rejects object-valued plugin options, upgrade to a balanced scan only if a concrete fixture breaks this.
+  const DIRECTIVE_RE = /@(plugin|config)\s+(?:url\(\s*)?(['"])([^'"]+)\2\s*\)?\s*(?:\{[^}]*\}\s*;?|;)/g;
   for (const m of resolvedCss.matchAll(DIRECTIVE_RE)) {
     process.stderr.write(
       `Warning: @${m[1]} "${m[3]}" is not applied to the generated design system; classes or values it contributes may be flagged as invalid.\n`,
